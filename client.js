@@ -1163,11 +1163,11 @@
   background: var(--dsw-alias-bg-layer-1);
 }
 
-/* Scrolling list owns the scrollport; the search bar sticks to its top.
-   Keep the side padding minimal so the CARDS keep their full width (the search
-   bar reserves its own side room via margins). The top padding equals the
-   search bar's sticky "top" offset, so it starts already pinned with a visible
-   gap and never slides around. */
+/* Scrolling list owns the scrollport; the sticky top cluster (search bar +
+   count pill) sticks to its top. Keep the side padding minimal so the CARDS
+   keep their full width (the cluster reserves its own side room via margins).
+   The top padding equals the cluster's sticky "top" offset, so it starts
+   already pinned with a visible gap and never slides around. */
 .dhs-list {
   flex: 1; overflow-y: auto; display: flex; flex-direction: column;
   gap: 4px;
@@ -1178,23 +1178,37 @@
   background: var(--dsw-alias-scrollbar-hover-l1); border-radius: 8px;
 }
 
-/* Frosted, floating search bar: ONE continuous glass strip that mirrors the
-   conversation header's translucent surface — not separate pill-shaped chips.
-   The cards scroll underneath and show through, blurred.
-   sticky top == .dhs-list padding-top, so it sits with a gap AND stays pinned:
-   no top margin to scroll away, no clipping of the upward glow. */
-.dhs-searchbar {
+/* Sticky top cluster: the frosted search bar and, right beneath it, the count
+   pill. One sticky wrapper keeps the pill glued under the bar without
+   hard-coding the bar's height as a second sticky offset. The cluster is in
+   flow, so the first card starts below it — nothing is covered at rest; while
+   scrolling, cards pass underneath the glass and show through blurred.
+   sticky top == .dhs-list padding-top: no top margin to scroll away. */
+.dhs-top {
   position: sticky; top: 14px; z-index: 20;
-  display: flex; align-items: center; gap: 10px;
-  margin: 0 18px 10px;
-  padding: 7px 10px;
-  border-radius: 18px;
+  display: flex; flex-direction: column; gap: 6px;
+  margin: 0 18px 6px;
+  pointer-events: none;
+}
+.dhs-countrow { display: flex; justify-content: flex-end; }
+
+/* One continuous glass surface shared by the bar and the count pill: mirrors
+   the conversation header's translucent surface — no separate pill-shaped
+   chips inside the bar itself. */
+.dhs-searchbar,
+.dhs-counter {
   border: 1.5px solid var(--dsw-alias-border-l2);
   box-shadow: 0 6px 16px rgba(15,20,40,0.12), 0 2px 4px rgba(15,20,40,0.06);
   background: rgba(140,150,170,0.16);
   background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 78%, transparent);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
+}
+.dhs-searchbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 7px 10px;
+  border-radius: 18px;
+  pointer-events: auto;
 }
 .dhs-searchbox {
   flex: 1; min-width: 0;
@@ -1210,14 +1224,18 @@
 }
 .dhs-input::placeholder { color: var(--dsw-alias-label-tertiary); }
 
-/* Count chip: plain text inside the same glass strip (no own surface). */
+/* Count pill: its own small frosted capsule, right-aligned under the search
+   bar (see .dhs-top / .dhs-countrow). Shares the bar's glass declarations;
+   only the radius and padding shrink to pill size. */
 .dhs-counter {
-  flex: none; min-width: 58px;
-  display: flex; align-items: center; justify-content: center;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 58px; padding: 3px 12px;
+  border-radius: 999px;
   font-size: 12.5px; font-weight: 600; letter-spacing: .2px;
   color: var(--dsw-alias-label-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  pointer-events: auto;
 }
 
 .dhs-iconbtn {
@@ -1855,42 +1873,45 @@
         },
           h('style', { key: 'dhs-css' }, CSS),
 
-          // Scrolling column: the frosted bar sticks near its top, cards slide
-          // underneath it and show through blurred.
+          // Scrolling column: the sticky cluster (bar + count pill) stays at
+          // the top, cards slide underneath it and show through blurred.
           h('div', { className: 'dhs-list' },
-            h('div', { className: 'dhs-searchbar' },
-              h('div', { className: 'dhs-searchbox' },
-                h('span', { className: 'dhs-searchicon' }, h(SearchIcon, { size: 17 })),
-                h('input', {
-                  className: 'dhs-input', type: 'text', value: query,
-                  placeholder: t('search'),
-                  'aria-label': t('search'),
-                  onChange: (e) => setQuery(e.target.value),
-                })),
-              h('div', { className: 'dhs-counter', title: counterTitle }, counterText),
-              // One-click filters: "has image" / "has quote". Stack with the
-              // keyword search; active state is a blue tint (no border/shadow).
-              h('button', {
-                className: 'dhs-filterbtn' + (filterImg ? ' is-on' : ''),
-                type: 'button', title: t('filterImage'),
-                'aria-pressed': filterImg ? 'true' : 'false',
-                onClick: () => setFilterImg((v) => !v),
-              }, h(ImageBadgeIcon, { size: 15 })),
-              h('button', {
-                className: 'dhs-filterbtn' + (filterQuote ? ' is-on' : ''),
-                type: 'button', title: t('filterQuote'),
-                'aria-pressed': filterQuote ? 'true' : 'false',
-                onClick: () => setFilterQuote((v) => !v),
-              }, h(QuoteBadgeIcon, { size: 15 })),
-              h('button', {
-                className: 'dhs-iconbtn', type: 'button', title: t('refresh'),
-                onClick: () => {
-                  // Manual refresh means "start over": drop the cache entry and
-                  // let the load effect rebuild it from scratch.
-                  if (sessionId) CACHE.delete(sessionId);
-                  setReloadKey((k) => k + 1);
-                },
-              }, h(RefreshIcon))),
+            h('div', { className: 'dhs-top' },
+              h('div', { className: 'dhs-searchbar' },
+                h('div', { className: 'dhs-searchbox' },
+                  h('span', { className: 'dhs-searchicon' }, h(SearchIcon, { size: 17 })),
+                  h('input', {
+                    className: 'dhs-input', type: 'text', value: query,
+                    placeholder: t('search'),
+                    'aria-label': t('search'),
+                    onChange: (e) => setQuery(e.target.value),
+                  })),
+                // One-click filters: "has image" / "has quote". Stack with the
+                // keyword search; active state is a blue tint (no border/shadow).
+                h('button', {
+                  className: 'dhs-filterbtn' + (filterImg ? ' is-on' : ''),
+                  type: 'button', title: t('filterImage'),
+                  'aria-pressed': filterImg ? 'true' : 'false',
+                  onClick: () => setFilterImg((v) => !v),
+                }, h(ImageBadgeIcon, { size: 15 })),
+                h('button', {
+                  className: 'dhs-filterbtn' + (filterQuote ? ' is-on' : ''),
+                  type: 'button', title: t('filterQuote'),
+                  'aria-pressed': filterQuote ? 'true' : 'false',
+                  onClick: () => setFilterQuote((v) => !v),
+                }, h(QuoteBadgeIcon, { size: 15 })),
+                h('button', {
+                  className: 'dhs-iconbtn', type: 'button', title: t('refresh'),
+                  onClick: () => {
+                    // Manual refresh means "start over": drop the cache entry and
+                    // let the load effect rebuild it from scratch.
+                    if (sessionId) CACHE.delete(sessionId);
+                    setReloadKey((k) => k + 1);
+                  },
+                }, h(RefreshIcon))),
+              // Count pill: own frosted capsule under the bar, right-aligned.
+              h('div', { className: 'dhs-countrow' },
+                h('div', { className: 'dhs-counter', title: counterTitle }, counterText))),
 
             // Failure detail (the chip only shows "!"), with a retry affordance.
             error
