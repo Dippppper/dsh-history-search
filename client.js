@@ -1225,13 +1225,13 @@
 /* Count pill: its own small frosted capsule, right-aligned under the search
    bar (see .dhs-top / .dhs-countrow). Shares the bar's glass declarations;
    only the radius and padding shrink to pill size. A fixed height + line-height
-   1 centres the digits optically; the old padding-based box sat the CJK text
-   slightly low, and weight 600 read too heavy at this size. */
+   1 centres the digits; weight 600 read too heavy at this size, so 500 and a
+   slightly smaller size are used. */
 .dhs-counter {
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
   min-width: 44px; height: 24px; padding: 0 10px;
   border-radius: 999px;
-  font-size: 12.5px; font-weight: 500; line-height: 1;
+  font-size: 11.5px; font-weight: 500; line-height: 1;
   letter-spacing: .2px;
   color: var(--dsw-alias-label-secondary);
   font-variant-numeric: tabular-nums;
@@ -1242,7 +1242,7 @@
   display: inline-flex; align-items: center; justify-content: center;
   flex: none; line-height: 0; color: var(--dsw-alias-label-tertiary);
 }
-.dhs-countnum { display: inline-block; line-height: 1; transform: translateY(-0.5px); }
+.dhs-countnum { display: inline-block; line-height: 1; }
 
 .dhs-iconbtn {
   flex: none; width: 30px; height: 30px; padding: 0;
