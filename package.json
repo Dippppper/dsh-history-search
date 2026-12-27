@@ -1,8 +1,11 @@
 ﻿{
   "name": "@local/dsh-history-search",
-  "version": "1.3.1",
+  "version": "1.3.2",
   "private": true,
   "type": "module",
+  "scripts": {
+    "test": "node test/verify.cjs"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

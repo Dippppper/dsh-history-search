@@ -95,23 +95,6 @@
       const exports = module.exports;
 
       /* ---------------------------------------------------------------- *
-       * Theme tokens only (no literal UI colors).                          *
-       * ---------------------------------------------------------------- */
-      const C = {
-        text: 'var(--dsw-alias-label-primary)',
-        sub: 'var(--dsw-alias-label-secondary)',
-        tertiary: 'var(--dsw-alias-label-tertiary)',
-        border: 'var(--dsw-alias-border-l1)',
-        border2: 'var(--dsw-alias-border-l2)',
-        surface: 'var(--dsw-alias-bg-layer-1)',
-        surface2: 'var(--dsw-alias-bg-layer-2)',
-        hover: 'var(--dsw-alias-interactive-bg-hover)',
-        accent: 'var(--dsw-alias-brand-primary)',
-        mark: 'var(--dsw-static-amber-100)',
-        error: 'var(--dsw-alias-state-error-primary)',
-      };
-
-      /* ---------------------------------------------------------------- *
        * Locales: prefer the host locale service, fall back to <html lang>. *
        * ---------------------------------------------------------------- */
       function makeT(ctx) {
@@ -152,12 +135,13 @@
 
       /* ---------------------------------------------------------------- *
        * Session event -> "message I sent" extraction.                      *
-       * Returns { text, hasImage, quoteCount }: image content blocks       *
-       * ({type:'image', data, mimeType}) carry no searchable text but are  *
-       * flagged so the card can show an image badge next to the date.      *
-       * dsh-select-quote folds selection quotes into the same text as a    *
-       * "# Response annotations:" + <response-annotations>[JSON] block;    *
-       * that protocol payload is stripped from the preview and counted.    *
+       * Returns { text, hasImage, quotes }: image content blocks carry no   *
+       * searchable text but are flagged so the card can show an image badge *
+       * next to the date. Two quote plugins fold protocol blocks into the   *
+       * same text: dsh-select-quote ("# Response annotations:" +            *
+       * <response-annotations>[JSON]) and dsh-margin (an HTML-comment       *
+       * delimited side-notes block). Both payloads are stripped from the    *
+       * preview and turned into `quotes`.                                   *
        * ---------------------------------------------------------------- */
       // Split a select-quote protocol block off the message text. Returns the
       // user's own words and, per quote, {messageId, kind} of the message the
@@ -876,7 +860,7 @@
           }
         };
 
-        // Smooth-scroll to the target and show the blue arrow landmark ONCE.
+        // Smooth-scroll to the target and show the brand-colored arrow landmark ONCE.
         scrollTo(true);
         // Single shot: add the class once and let the CSS animation run its
         // course (fade out). Never re-add it during the scroll re-asserts —
@@ -1148,8 +1132,10 @@
       /* ---------------------------------------------------------------- *
        * Styles: rendered as a component-local <style>, removed on unmount. *
        * Design language (user preference): minimal, low saturation, round *
-       * corners, frosted-glass controls (~10px blur), flat SVG icons,     *
-       * NO borders, NO shadows, NO hover-scaling.                         *
+       * corners, frosted glass (~10px blur), Lucide icons, theme tokens   *
+       * only. Cards stay borderless and shadow-free; the frosted search   *
+       * bar and count pill share one 1.5px border + soft shadow.          *
+       * NO hover-scaling.                                                  *
        * ---------------------------------------------------------------- */
       const CSS = `
 .dhs-root * { box-sizing: border-box; }
@@ -1879,7 +1865,8 @@
                     onChange: (e) => setQuery(e.target.value),
                   })),
                 // One-click filters: "has image" / "has quote". Stack with the
-                // keyword search; active state is a blue tint (no border/shadow).
+                // keyword search; active state is a brand-colored background
+                // tint on the chip itself (no border/shadow).
                 h('button', {
                   className: 'dhs-filterbtn' + (filterImg ? ' is-on' : ''),
                   type: 'button', title: t('filterImage'),

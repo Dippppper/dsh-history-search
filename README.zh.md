@@ -80,6 +80,15 @@ Bundle 名保持 `@local/dsh-history-search`、`"private": true`，因为它是�
 | `client.js` | 全部 UI：侧栏标签、卡片列表、筛选、跳转逻辑 |
 | `locale/*.json` | 插件页上显示的名称与描述 |
 | `icon.svg` | 标签图标 |
+| `test/verify.cjs` | 离线渲染 harness（`npm test`） |
+
+## 测试
+
+`node test/verify.cjs`（或 `npm test`）会跑一遍离线渲染 harness：一个极小的假 React 渲染器加假的宿主服务，
+覆盖侧栏注册、实时追加、会话缓存、筛选与高亮、复制/填回、两种引用块格式，以及失败路径。
+把 `DHS_REAL_SESSION` 设为一个会话日志（`session.v4.jsonl.zstd`）可以追加一次对真实历史的端到端检查。
+
+不需要构建：`client.js` 就是通过 `window.__ModuleLoader__` 原样加载的。
 
 ## 许可
 

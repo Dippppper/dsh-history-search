@@ -88,6 +88,17 @@ change `cordis.patch.yml` to match.
 | `client.js` | The whole UI: sidebar tab, card list, filter, jump logic |
 | `locale/*.json` | Plugin name and description shown on the Plugins page |
 | `icon.svg` | Tab icon |
+| `test/verify.cjs` | Offline render harness (`npm test`) |
+
+## Testing
+
+`node test/verify.cjs` (or `npm test`) runs an offline render harness: a tiny fake React renderer plus
+fake host services, covering sidebar registration, live append, the per-session cache,
+filtering/highlighting, copy/insert, both quote block formats, and the failure path.
+Set `DHS_REAL_SESSION` to a session log (`session.v4.jsonl.zstd`) to add an end-to-end check against
+real history.
+
+There is no build step: `client.js` is loaded as-is through `window.__ModuleLoader__`.
 
 ## License
 
