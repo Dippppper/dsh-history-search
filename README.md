@@ -17,7 +17,7 @@ This plugin gives the conversation a table of contents you can search.
 | Right-sidebar tab | Sits next to 对话 / 轨迹 / 浏览器, one click away, no layout change |
 | User messages only | Your own turns as cards; assistant replies are reachable as jump targets but never clutter the list |
 | Live keyword filter | Every keystroke filters the cards and highlights the matched fragment |
-| Counter | `12 条` while browsing, `3/12 条` while a filter or badge filter is active |
+| Counter | Its own frosted capsule under the search bar (right-aligned): a Lucide message icon plus `12`, or `3/12` while a filter or badge filter is active |
 | Image filter | Keeps only the messages that carry an image attachment |
 | Quote filter | Keeps only the messages that quote an earlier message |
 | Jump to message | Click a card, the conversation scrolls to that row and marks it with a fading blue arrow |
@@ -92,3 +92,5 @@ change `cordis.patch.yml` to match.
 ## License
 
 [MIT](LICENSE) © 2026 Zhang Xiukai (Dipper)
+
+Icons are from [Lucide](https://lucide.dev) (ISC License), node data copied from `lucide-react` 1.96.0.

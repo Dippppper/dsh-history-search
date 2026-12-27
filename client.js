@@ -35,7 +35,6 @@
       count: (n) => `共 ${n} 条`,
       match: (n) => `匹配 ${n} 条`,
       ordinal: (n) => `#${n}`,
-      unit: '条',
       hasImage: '含图片',
       imageOnly: '（图片消息）',
       quoteFrom: (n) => `引用自消息 ${n}`,
@@ -65,7 +64,6 @@
       count: (n) => `${n} messages`,
       match: (n) => `${n} matches`,
       ordinal: (n) => `#${n}`,
-      unit: '',
       hasImage: 'Contains image',
       imageOnly: '(image message)',
       quoteFrom: (n) => `Quoted from message ${n}`,
@@ -1226,17 +1224,25 @@
 
 /* Count pill: its own small frosted capsule, right-aligned under the search
    bar (see .dhs-top / .dhs-countrow). Shares the bar's glass declarations;
-   only the radius and padding shrink to pill size. */
+   only the radius and padding shrink to pill size. A fixed height + line-height
+   1 centres the digits optically; the old padding-based box sat the CJK text
+   slightly low, and weight 600 read too heavy at this size. */
 .dhs-counter {
-  display: inline-flex; align-items: center; justify-content: center;
-  min-width: 58px; padding: 3px 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-width: 44px; height: 24px; padding: 0 10px;
   border-radius: 999px;
-  font-size: 12.5px; font-weight: 600; letter-spacing: .2px;
+  font-size: 12.5px; font-weight: 500; line-height: 1;
+  letter-spacing: .2px;
   color: var(--dsw-alias-label-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   pointer-events: auto;
 }
+.dhs-counticon {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: none; line-height: 0; color: var(--dsw-alias-label-tertiary);
+}
+.dhs-countnum { display: inline-block; line-height: 1; transform: translateY(-0.5px); }
 
 .dhs-iconbtn {
   flex: none; width: 30px; height: 30px; padding: 0;
@@ -1389,8 +1395,8 @@
   width: 40px; height: 40px;
   margin-top: -20px;
   background-color: var(--dsw-alias-brand-primary);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='butt' stroke-linejoin='miter' stroke-miterlimit='10'%3E%3Cpath d='M4 12h15'/%3E%3Cpath d='M12 5l7 7-7 7'/%3E%3C/svg%3E") no-repeat center / contain;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='butt' stroke-linejoin='miter' stroke-miterlimit='10'%3E%3Cpath d='M4 12h15'/%3E%3Cpath d='M12 5l7 7-7 7'/%3E%3C/svg%3E") no-repeat center / contain;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='m12 5 7 7-7 7'/%3E%3C/svg%3E") no-repeat center / contain;
   pointer-events: none;
   z-index: 5;
   /* One clean fade-out — no sliding, no looping. */
@@ -1405,89 +1411,77 @@
 `;
 
       /* ---------------------------------------------------------------- *
-       * Icons (plain SVG, currentColor).                                   *
+       * Icons — Lucide (https://lucide.dev, ISC License).  Node data is    *
+       * copied verbatim from lucide-react 1.96.0 (installed in the DSH     *
+       * profile); rendered with the standard Lucide defaults: viewBox      *
+       * 0 0 24 24, stroke width 2, round caps/joins, currentColor.         *
        * ---------------------------------------------------------------- */
-      function SearchIcon(props) {
-        const s = (props && props.size) || 16;
-        return h('svg', { width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
-          stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round',
-          'aria-hidden': 'true', focusable: 'false' },
-          h('circle', { cx: 11, cy: 11, r: 7 }),
-          h('path', { d: 'M20 20l-3.6-3.6' }));
+      function lucideGlyph(nodes, defaultSize) {
+        return function LucideGlyph(props) {
+          const s = (props && props.size) || defaultSize;
+          return h('svg', {
+            width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
+            stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round',
+            'aria-hidden': 'true', focusable: 'false',
+          }, nodes.map((node, i) => h(node[0], Object.assign({ key: 'n' + i }, node[1]))));
+        };
       }
-      function RefreshIcon(props) {
-        const s = (props && props.size) || 15;
-        return h('svg', { width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
-          stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
-          'aria-hidden': 'true', focusable: 'false' },
-          h('path', { d: 'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8' }),
-          h('path', { d: 'M21 3v5h-5' }),
-          h('path', { d: 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16' }),
-          h('path', { d: 'M8 16H3v5' }));
-      }
-      // Chevron pointing left: slides in on card hover as the "jump" affordance.
-      function ArrowIcon(props) {
-        const s = (props && props.size) || 16;
-        return h('svg', { width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
-          stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round',
-          'aria-hidden': 'true', focusable: 'false' },
-          h('path', { d: 'M15 5l-7 7 7 7' }));
-      }
-      // Flat picture icon (Lucide "image" style): frame + circle sun + mountains.
-      function ImageBadgeIcon(props) {
-        const s = (props && props.size) || 13;
-        return h('svg', { width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
-          stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round',
-          'aria-hidden': 'true', focusable: 'false' },
-          h('rect', { x: 3, y: 3, width: 18, height: 18, rx: 2, ry: 2 }),
-          h('circle', { cx: 8.5, cy: 8.5, r: 1.5 }),
-          h('path', { d: 'M21 15l-5-5L5 21' }));
-      }
-      // Flat quote icon (message bubble). Strokes with currentColor so the
-      // surrounding CSS decides the color — brand token on cards, the filter
-      // chip's own state on the search strip.
-      function QuoteBadgeIcon(props) {
-        const s = (props && props.size) || 13;
-        return h('svg', { width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
-          stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round',
-          'aria-hidden': 'true', focusable: 'false' },
-          h('path', { d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' }));
-      }
-      function TabIcon(props) {
-        const s = (props && props.size) || 18;
-        return h('svg', { width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
-          stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
-          'aria-hidden': 'true', focusable: 'false' },
-          h('path', { d: 'M5 5h11M5 10h8M5 15h6' }),
-          h('circle', { cx: 16.5, cy: 16.5, r: 3.5 }),
-          h('path', { d: 'M19.2 19.2 22 22' }));
-      }
-      // Two offset sheets (Lucide "copy"): the copy-to-clipboard control.
-      function CopyIcon(props) {
-        const s = (props && props.size) || 14;
-        return h('svg', { width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
-          stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round',
-          'aria-hidden': 'true', focusable: 'false' },
-          h('rect', { x: 9, y: 9, width: 12, height: 12, rx: 2, ry: 2 }),
-          h('path', { d: 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1' }));
-      }
-      // Check mark: transient confirmation after a successful copy.
-      function CheckIcon(props) {
-        const s = (props && props.size) || 14;
-        return h('svg', { width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
-          stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round',
-          'aria-hidden': 'true', focusable: 'false' },
-          h('path', { d: 'M20 6 9 17l-5-5' }));
-      }
-      // Arrow turning into a box (Lucide "corner-down-left"): insert into composer.
-      function InsertIcon(props) {
-        const s = (props && props.size) || 14;
-        return h('svg', { width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
-          stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round', strokeLinejoin: 'round',
-          'aria-hidden': 'true', focusable: 'false' },
-          h('path', { d: 'M9 10l-5 5 5 5' }),
-          h('path', { d: 'M20 4v7a4 4 0 0 1-4 4H4' }));
-      }
+
+      // Lucide "search"
+      const SearchIcon = lucideGlyph([
+        ['path', { d: 'm21 21-4.34-4.34' }],
+        ['circle', { cx: '11', cy: '11', r: '8' }],
+      ], 16);
+      // Lucide "refresh-cw"
+      const RefreshIcon = lucideGlyph([
+        ['path', { d: 'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8' }],
+        ['path', { d: 'M21 3v5h-5' }],
+        ['path', { d: 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16' }],
+        ['path', { d: 'M8 16H3v5' }],
+      ], 15);
+      // Lucide "chevron-left": slides in on card hover as the jump affordance.
+      const ArrowIcon = lucideGlyph([
+        ['path', { d: 'm15 18-6-6 6-6' }],
+      ], 16);
+      // Lucide "image"
+      const ImageBadgeIcon = lucideGlyph([
+        ['rect', { width: '18', height: '18', x: '3', y: '3', rx: '2', ry: '2' }],
+        ['circle', { cx: '9', cy: '9', r: '2' }],
+        ['path', { d: 'm21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21' }],
+      ], 13);
+      // Lucide "quote". Strokes with currentColor so the surrounding CSS
+      // decides the color — brand token on cards, the filter chip's own
+      // state on the search strip.
+      const QuoteBadgeIcon = lucideGlyph([
+        ['path', { d: 'M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z' }],
+        ['path', { d: 'M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z' }],
+      ], 13);
+      // Lucide "text-search" — the tab and guide glyph.
+      const TabIcon = lucideGlyph([
+        ['path', { d: 'M21 5H3' }],
+        ['path', { d: 'M10 12H3' }],
+        ['path', { d: 'M10 19H3' }],
+        ['circle', { cx: '17', cy: '15', r: '3' }],
+        ['path', { d: 'm21 19-1.9-1.9' }],
+      ], 18);
+      // Lucide "copy"
+      const CopyIcon = lucideGlyph([
+        ['rect', { width: '14', height: '14', x: '8', y: '8', rx: '2', ry: '2' }],
+        ['path', { d: 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2' }],
+      ], 14);
+      // Lucide "check": transient confirmation after a successful copy.
+      const CheckIcon = lucideGlyph([
+        ['path', { d: 'M20 6 9 17l-5-5' }],
+      ], 14);
+      // Lucide "corner-down-left": insert into composer.
+      const InsertIcon = lucideGlyph([
+        ['path', { d: 'M20 4v7a4 4 0 0 1-4 4H4' }],
+        ['path', { d: 'm9 10-5 5 5 5' }],
+      ], 14);
+      // Lucide "message-square" — the count pill's glyph.
+      const CountIcon = lucideGlyph([
+        ['path', { d: 'M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z' }],
+      ], 12);
 
 /* ---------------------------------------------------------------- *
        * Card.                                                             *
@@ -1855,15 +1849,13 @@
         const hasFilter = !!q || filterImg || filterQuote;
         const timeLocale = (t('time') === 'en-US') ? 'en-US' : 'zh-CN';
 
-        // Counter: "…" while loading, "!" on failure, total when idle, and
-        // "matched/total" while any filter is active. The locale-specific unit
-        // suffix ("条" in Chinese) rides along.
-        const unit = t('unit') || '';
-        const withUnit = (s) => (unit ? s + ' ' + unit : s);
+        // Counter: a Lucide glyph + a bare number ("12" while browsing,
+        // "3/12" while a filter is active; "…" loading, "!" on failure).
+        // The full phrase ("共 12 条" / "匹配 3 条") stays in the tooltip.
         const counterText = loading && items === null ? '…'
           : error ? '!'
-            : hasFilter ? withUnit(shown.length + '/' + list.length)
-              : withUnit(String(list.length));
+            : hasFilter ? shown.length + '/' + list.length
+              : String(list.length);
         const counterTitle = hasFilter ? t('match', shown.length) : t('count', list.length);
         const showEmpty = !loading && !error && shown.length === 0;
 
@@ -1911,7 +1903,9 @@
                 }, h(RefreshIcon))),
               // Count pill: own frosted capsule under the bar, right-aligned.
               h('div', { className: 'dhs-countrow' },
-                h('div', { className: 'dhs-counter', title: counterTitle }, counterText))),
+                h('div', { className: 'dhs-counter', title: counterTitle, 'aria-label': counterTitle },
+                  h('span', { className: 'dhs-counticon' }, h(CountIcon, { size: 12 })),
+                  h('span', { className: 'dhs-countnum' }, counterText)))),
 
             // Failure detail (the chip only shows "!"), with a retry affordance.
             error
