@@ -228,6 +228,115 @@
         return { text: rest || undefined, quotes };
       }
 
+      /* ---------------------------------------------------------------- *
+       * dsh-margin ("side notes") quotes.  That plugin folds attached      *
+       * annotations into the user message text as an HTML-comment block:   *
+       *                                                                    *
+       *   <!-- dsh-side-notes:start -->                                    *
+       *   [附带 N 条注释]                                                   *
+       *                                                                    *
+       *   1. (助手回复)                                                     *
+       *   所选文本：                                                        *
+       *   > quoted line                                                    *
+       *   周边上下文：…                                                     *
+       *   用户评论：…                                                       *
+       *   <!-- dsh-side-notes:end -->                                      *
+       *                                                                    *
+       * Unlike select-quote there is no message id in the wire format —    *
+       * only the quoted text and a source label — so ordinals are resolved *
+       * later by matching that text against the messages we have.          *
+       * Mirror of dsh-margin shared/review-formatter.js.                   *
+       * ---------------------------------------------------------------- */
+      const SIDE_NOTES_START = '<!-- dsh-side-notes:start -->';
+      const SIDE_NOTES_END = '<!-- dsh-side-notes:end -->';
+      const SIDE_NOTES_HEAD = /^\[(?:附带\s+(\d+)\s*条(?:行内)?注释|Attached\s+(\d+)\s+(?:inline\s+)?annotations?)\]/;
+
+      function parseSideNotesBlock(inner) {
+        let s = String(inner || '').replace(SIDE_NOTES_START, '').replace(SIDE_NOTES_END, '').trim();
+        const head = SIDE_NOTES_HEAD.exec(s);
+        if (head) s = s.slice(head[0].length).trim();
+        const items = [];
+        for (const chunk of s.split(/\n\n(?=\d+\.)/)) {
+          const t = chunk.trim();
+          if (!t) continue;
+          const h = /^(\d+)\.(?:\s*\(([^)]*)\))?\s*\n?([\s\S]*)$/.exec(t);
+          if (!h) continue;
+          const source = (h[2] || '').trim();
+          let mode = '';
+          let comment = '';
+          let context = '';
+          const quoteLines = [];
+          for (const line of (h[3] || '').split('\n')) {
+            if (/^(?:所选文本|Selected text|框内文字|Text in region|元素内容|Element text)[：:]\s*$/.test(line.trim())) { mode = 'quote'; continue; }
+            if (/^(?:周边上下文|Surrounding context)[：:]/.test(line)) { mode = 'context'; context = line.replace(/^(?:周边上下文|Surrounding context)[：:]\s*/, '').trim(); continue; }
+            if (/^(?:用户评论|User comment)[：:]/.test(line)) { mode = 'comment'; comment = line.replace(/^(?:用户评论|User comment)[：:]\s*/, '').trim(); continue; }
+            if (/^(?:文件位置|File location|DOM 选择器|DOM selector|局部 HTML|HTML snippet|标注图|Annotated image|框内覆盖元素|Elements in region)[：:]/.test(line)) { mode = 'meta'; continue; }
+            if (mode === 'quote') quoteLines.push(line.replace(/^>\s?/, ''));
+            else if (mode === 'comment') comment = comment ? comment + '\n' + line : line;
+          }
+          items.push({
+            source,
+            selectedText: quoteLines.join('\n').trim(),
+            comment: comment.trim(),
+            context,
+          });
+        }
+        return items;
+      }
+
+      function noteKind(source) {
+        const s = String(source || '');
+        if (/用户消息|User message/i.test(s)) return 'user';
+        if (/助手回复|Assistant reply/i.test(s)) return 'assistant';
+        return 'other';
+      }
+
+      function splitSideNotes(text) {
+        const fallback = { text, quotes: [] };
+        if (!text || typeof text !== 'string') return fallback;
+        let items = [];
+        let rest = text;
+        const start = text.indexOf(SIDE_NOTES_START);
+        if (start !== -1) {
+          const end = text.indexOf(SIDE_NOTES_END, start + SIDE_NOTES_START.length);
+          if (end === -1) return fallback;
+          items = parseSideNotesBlock(text.slice(start + SIDE_NOTES_START.length, end));
+          if (items.length === 0) return fallback;
+          const before = text.slice(0, start).trim();
+          const after = text.slice(end + SIDE_NOTES_END.length).trim();
+          rest = [before, after].filter(Boolean).join('\n\n');
+        } else {
+          // Older messages carry the same block without the HTML comment
+          // delimiters: heading, blank line, numbered items, then user text.
+          const trimmed = text.trim();
+          const legacy = SIDE_NOTES_HEAD.exec(trimmed);
+          if (!legacy) return fallback;
+          const expected = Number(legacy[1] || legacy[2] || 0);
+          if (!(expected > 0)) return fallback;
+          const parts = trimmed.split('\n\n');
+          if (parts.length < expected + 1) return fallback;
+          const blockSlice = parts.slice(0, expected + 1).join('\n\n');
+          items = parseSideNotesBlock(blockSlice);
+          if (items.length !== expected) return fallback;
+          rest = trimmed.slice(blockSlice.length).trim();
+        }
+        const quotes = items.map((it) => ({
+          note: true,
+          kind: noteKind(it.source),
+          sourceLabel: it.source,
+          text: it.selectedText,
+          ordinal: null,
+        }));
+        return { text: rest || undefined, quotes };
+      }
+
+      // Run both quote wire formats over one raw message text.
+      function splitQuoteBlocks(text) {
+        const sel = splitQuoteBlock(text);
+        const notes = splitSideNotes(sel.text || '');
+        return { text: notes.text, quotes: sel.quotes.concat(notes.quotes) };
+      }
+
       function userText(event) {
         if (!event || event.type !== 'user/message') return undefined;
         const data = event.data || {};
@@ -236,7 +345,7 @@
         const c = data.content;
         if (typeof c === 'string') {
           const raw = c.trim() || '';
-          const s = splitQuoteBlock(raw);
+          const s = splitQuoteBlocks(raw);
           // A quote-only message (no typed words) must still show up.
           if (!s.text && s.quotes.length === 0) return undefined;
           return { text: s.text || undefined, hasImage: false, quotes: s.quotes };
@@ -251,7 +360,7 @@
             out += (out ? '\n' : '') + b.text;
           }
         }
-        const s = splitQuoteBlock(out.trim());
+        const s = splitQuoteBlocks(out.trim());
         const text = s.text || undefined;
         // Image-only AND quote-only messages still deserve a card.
         if (!text && !hasImage && s.quotes.length === 0) return undefined;
@@ -284,6 +393,7 @@
           bySeq: new Map(),   // event seq -> card
           byId: new Map(),    // message id (string) -> card
           turnToOrdinal: {},  // engine turn -> ordinal of the message that opened it
+          assistantTexts: [], // assistant/message text blocks, indexed for note quotes
           openTurn: null,
           ordinal: 0,
           lastSeq: -1,
@@ -322,6 +432,7 @@
           cache.bySeq = new Map();
           cache.byId = new Map();
           cache.turnToOrdinal = {};
+          cache.assistantTexts = [];
           cache.openTurn = null;
           cache.ordinal = 0;
           cache.lastSeq = -1;
@@ -347,6 +458,18 @@
             if (cache.openTurn === null) cache.openTurn = data.turn;
           } else if (e.type === 'turn/end') {
             cache.openTurn = null;
+          }
+          if (e.type === 'assistant/message') {
+            const content = data.message && Array.isArray(data.message.content) ? data.message.content : null;
+            if (content && typeof data.turn === 'number') {
+              let t = '';
+              for (const b of content) {
+                if (b && b.type === 'text' && typeof b.text === 'string') {
+                  t += (t ? '\n' : '') + b.text;
+                }
+              }
+              if (t.trim()) cache.assistantTexts.push({ seq: e.seq, turn: data.turn, text: t });
+            }
           }
           const msg = userText(e);
           if (!msg) continue;
@@ -382,6 +505,10 @@
         for (const card of cards) {
           for (const q of card.quotes || []) {
             if (q.ordinal) continue;
+            if (q.note) {
+              q.ordinal = resolveNoteOrdinal(cache, card, q);
+              continue;
+            }
             let resolved = null;
             if (q.kind === 'user') {
               const key = /input-message(.+)$/.exec(q.messageId);
@@ -407,6 +534,50 @@
             q.ordinal = resolved;
           }
         }
+      }
+
+      // Side-note quotes carry no message id, only the selected text and a
+      // source label ("助手回复" / "用户消息"). Find the nearest earlier
+      // message that contains that text: user-sourced quotes go to a card,
+      // assistant-sourced ones map their turn through turnToOrdinal.
+      function normQuoteText(s) {
+        return String(s || '').replace(/\s+/g, ' ').trim();
+      }
+      function looseQuoteText(s) {
+        // Rendered DOM text lacks markdown markup (**, `...`), so a second
+        // comparison drops the common formatting characters.
+        return normQuoteText(s).replace(/[*_`~]/g, '');
+      }
+      function textHasQuote(hay, needle) {
+        if (!hay || !needle) return false;
+        if (normQuoteText(hay).indexOf(needle) !== -1) return true;
+        const loose = looseQuoteText(needle);
+        return loose.length > 0 && looseQuoteText(hay).indexOf(loose) !== -1;
+      }
+
+      function resolveNoteOrdinal(cache, card, q) {
+        const needle = normQuoteText(q.text);
+        if (!needle) return null;
+        const wantUser = q.kind === 'user' || q.kind === 'other';
+        const wantAssistant = q.kind === 'assistant' || q.kind === 'other';
+        if (wantUser) {
+          for (let i = cache.cards.length - 1; i >= 0; i--) {
+            const c = cache.cards[i];
+            if (c === card || c.seq >= card.seq) continue;
+            if (textHasQuote(c.text, needle)) return c.ordinal;
+          }
+        }
+        if (wantAssistant) {
+          const list = cache.assistantTexts || [];
+          for (let i = list.length - 1; i >= 0; i--) {
+            const a = list[i];
+            if (a.seq >= card.seq) continue;
+            if (!textHasQuote(a.text, needle)) continue;
+            const ord = cache.turnToOrdinal[a.turn];
+            if (ord) return ord;
+          }
+        }
+        return null;
       }
 
       async function fetchPage(api, sessionId, beforeSeq, signal) {
@@ -1061,7 +1232,7 @@
   color: var(--dsw-alias-label-primary);
 }
 
-/* One-click filter chips: quiet by default, brand-blue when active. */
+/* One-click filter chips: quiet by default, theme brand color when active. */
 .dhs-filterbtn {
   flex: none; width: 30px; height: 30px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
@@ -1073,8 +1244,15 @@
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
 }
-.dhs-filterbtn.is-on { color: #4d6bfe; background: rgba(77,107,254,0.14); }
-.dhs-filterbtn.is-on:hover { background: rgba(77,107,254,0.22); }
+/* Active state reads the brand token instead of a pinned hex, and color-mix
+   derives the tint from it, so both follow whatever theme is active. */
+.dhs-filterbtn.is-on {
+  color: var(--dsw-alias-brand-primary);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent);
+}
+.dhs-filterbtn.is-on:hover {
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 22%, transparent);
+}
 
 /* Status / error line (only rendered while loading or on failure). */
 .dhs-status {
@@ -1124,20 +1302,20 @@
   font-variant-numeric: tabular-nums;
 }
 /* Small picture badge right after the time: signals image attachment(s).
-   Same brand blue as the quote badge; the filter chip controls its own color
-   via .dhs-filterbtn, so it stays neutral there. */
+   Brand token (not a literal hex) so it follows the active theme, matching
+   the ordinal; the filter chip controls its own color via .dhs-filterbtn. */
 .dhs-imgbadge {
   display: inline-flex; align-items: center; justify-content: center;
-  color: #4d6bfe;
+  color: var(--dsw-alias-brand-primary);
 }
 .dhs-imgonly {
   font-size: 13px; color: var(--dsw-alias-label-tertiary); font-style: italic;
 }
-/* Blue quote bubble + source-message ordinal: message carries select-quote
-   selection quotes. */
+/* Quote bubble + source-message ordinal: this message carries select-quote
+   selection quotes. Brand token so it tracks the theme like .dhs-imgbadge. */
 .dhs-quotebadge {
   display: inline-flex; align-items: center; gap: 3px;
-  color: #4d6bfe;
+  color: var(--dsw-alias-brand-primary);
   font-size: 12px; font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -1180,9 +1358,11 @@
   color: var(--dsw-alias-label-tertiary);
 }
 
-/* Jump landmark: a bold blue arrow fades out once at the far left of the
-   landed row. Pure CSS via ::before, so the host row's DOM stays untouched and
-   nothing is painted over the message itself. */
+/* Jump landmark: a bold arrow fades out once at the far left of the landed
+   row. Pure CSS via ::before, so the host row's DOM stays untouched and
+   nothing is painted over the message itself. The glyph is a mask, not a
+   background image, so its color is the themed brand token instead of a
+   baked-in hex. */
 .dhs-landmark { position: relative; }
 .dhs-landmark::before {
   content: '';
@@ -1190,7 +1370,9 @@
   left: 2px; top: 50%;
   width: 40px; height: 40px;
   margin-top: -20px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%234d6bfe' stroke-width='2.4' stroke-linecap='butt' stroke-linejoin='miter' stroke-miterlimit='10'%3E%3Cpath d='M4 12h15'/%3E%3Cpath d='M12 5l7 7-7 7'/%3E%3C/svg%3E") no-repeat center / contain;
+  background-color: var(--dsw-alias-brand-primary);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='butt' stroke-linejoin='miter' stroke-miterlimit='10'%3E%3Cpath d='M4 12h15'/%3E%3Cpath d='M12 5l7 7-7 7'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='butt' stroke-linejoin='miter' stroke-miterlimit='10'%3E%3Cpath d='M4 12h15'/%3E%3Cpath d='M12 5l7 7-7 7'/%3E%3C/svg%3E") no-repeat center / contain;
   pointer-events: none;
   z-index: 5;
   /* One clean fade-out — no sliding, no looping. */
@@ -1243,13 +1425,13 @@
           h('circle', { cx: 8.5, cy: 8.5, r: 1.5 }),
           h('path', { d: 'M21 15l-5-5L5 21' }));
       }
-      // Flat quote icon (message bubble). `color` defaults to currentColor so
-      // the filter button can control it; card badges pass brand blue.
+      // Flat quote icon (message bubble). Strokes with currentColor so the
+      // surrounding CSS decides the color — brand token on cards, the filter
+      // chip's own state on the search strip.
       function QuoteBadgeIcon(props) {
         const s = (props && props.size) || 13;
-        const stroke = (props && props.color) || 'currentColor';
         return h('svg', { width: s, height: s, viewBox: '0 0 24 24', fill: 'none',
-          stroke: stroke, strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round',
+          stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round',
           'aria-hidden': 'true', focusable: 'false' },
           h('path', { d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' }));
       }
@@ -1380,7 +1562,7 @@
                 ? h('span', {
                   className: 'dhs-quotebadge',
                   title: t('quoteFrom', quoteOrdinals.join(', ')),
-                }, h(QuoteBadgeIcon, { size: 13, color: '#4d6bfe' }),
+                }, h(QuoteBadgeIcon, { size: 13 }),
                 quoteOrdinals.join('/'))
                 : null,
               // Copy / insert ride at the right end of the meta row and only

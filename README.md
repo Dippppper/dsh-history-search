@@ -21,7 +21,7 @@ This plugin gives the conversation a table of contents you can search.
 | Image filter | Keeps only the messages that carry an image attachment |
 | Quote filter | Keeps only the messages that quote an earlier message |
 | Jump to message | Click a card, the conversation scrolls to that row and marks it with a fading blue arrow |
-| Quote badge | `#N` after the quote icon names the message that was quoted |
+| Quote badge | `#N` after the quote icon names the message that was quoted; understands both the dsh-select-quote and dsh-margin (side notes) quote blocks |
 | Live updates | New messages appear as they are sent; no reload, and the list survives tab switches |
 | Copy / reinsert | Every card can copy its text or put it back into the composer with one click |
 | Frosted search strip | The search bar floats above the list with a frosted-glass surface |
@@ -74,6 +74,9 @@ change `cordis.patch.yml` to match.
 - Copy and reinsert need the session context the tab cannot see directly, so they are bridged through
   an invisible slot inside the composer. If a future Harness drops that slot, the reinsert button
   becomes disabled while copy keeps working.
+- dsh-margin's annotation block carries no message id, so `#N` is resolved by looking the quoted
+  text up among the conversation's messages (the nearest earlier match wins). When nothing matches
+  the badge shows `?`. The match is whitespace-aware and tolerates common Markdown markers.
 
 ## Project layout
 
